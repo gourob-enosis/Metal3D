@@ -15,12 +15,14 @@ class Renderer: NSObject, MTKViewDelegate {
     let view: MTKView
     private var renderPipelineState: MTLRenderPipelineState!
     private var vertexBuffer: MTLBuffer!
+    private var vertexDescriptor: MTLVertexDescriptor
     
     
     init(device: MTLDevice, view: MTKView) {
         self.device = device
         self.commandQueue = device.makeCommandQueue()!
         self.view = view
+        self.vertexDescriptor = MTLVertexDescriptor()
         super.init()
         view.device = device
         view.delegate = self
@@ -28,6 +30,7 @@ class Renderer: NSObject, MTKViewDelegate {
                                         green: 0.95,
                                         blue: 0.95,
                                         alpha: 1.0)
+        
         makePipeline()
         makeResources()
     }
@@ -38,6 +41,18 @@ class Renderer: NSObject, MTKViewDelegate {
         renderPipelineDescriptor.vertexFunction = library.makeFunction(name: "vertex_main")!
         renderPipelineDescriptor.fragmentFunction = library.makeFunction(name: "fragment_main")!
         renderPipelineDescriptor.colorAttachments[0].pixelFormat = view.colorPixelFormat
+        
+        vertexDescriptor.attributes[0].format = .float2
+        vertexDescriptor.attributes[0].offset = 0
+        vertexDescriptor.attributes[0].bufferIndex = 0
+        
+        vertexDescriptor.attributes[1].format = .float4
+        vertexDescriptor.attributes[1].offset = MemoryLayout<Float>.stride * 2
+        vertexDescriptor.attributes[1].bufferIndex = 0
+        
+        vertexDescriptor.layouts[0].stride = MemoryLayout<Float>.stride * 6
+        renderPipelineDescriptor.vertexDescriptor = vertexDescriptor
+
         do {
             renderPipelineState = try device.makeRenderPipelineState(descriptor: renderPipelineDescriptor)
         } catch {
@@ -48,14 +63,17 @@ class Renderer: NSObject, MTKViewDelegate {
     
     
     func makeResources() {
-        var positions = [
-            SIMD2<Float>(-0.8,  0.4),
-            SIMD2<Float>( 0.4, -0.8),
-            SIMD2<Float>( 0.8,  0.8)
+    
+        var vertexData: [Float] = [
+            //    x     y       r    g    b    a
+            -0.8,  0.4,    1.0, 0.0, 1.0, 1.0,
+             0.4, -0.8,    0.0, 1.0, 1.0, 1.0,
+             0.8,  0.8,    1.0, 1.0, 0.0, 1.0,
         ]
-        vertexBuffer = device.makeBuffer(bytes: &positions,
-                                         length: MemoryLayout<SIMD2<Float>>.stride * positions.count,
-                                         options: .storageModeShared)
+        vertexBuffer = device.makeBuffer(
+                bytes: &vertexData,
+                length: MemoryLayout<Float>.stride * vertexData.count,
+                options: .storageModeShared)
     }
     
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
