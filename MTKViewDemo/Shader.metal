@@ -12,21 +12,43 @@ struct Constants {
     float moveBy;
 };
 
+struct VertexIn {
+    float4 position [[attribute(0)]];
+    float4 color [[attribute(1)]];
+    float2 texture [[attribute(2)]];
+};
+
+
+struct VertexOut {
+    float4 position [[position]];
+    float4 color;
+    float2 texture;
+};
+
+
 vertex
-float4 vertex_main
-(
- const device packed_float3 *vertices [[buffer(0)]],
- constant Constants &constants [[buffer(1)]],
- uint vertexId [[vertex_id]]
- 
- ) {
-    float4 position  = float4(vertices[vertexId], 1.0);
-    position.x += constants.moveBy;
-    return position;
+VertexOut vertex_main
+(const VertexIn vertexIn [[stage_in]]) {
+    VertexOut vertexOut;
+    vertexOut.position = vertexIn.position;
+    vertexOut.color = vertexIn.color;
+    vertexOut.texture = vertexIn.texture;
+    return vertexOut;
     
 }
 
-fragment float4 fragment_main(float4 position [[stage_in]]) {
-    return float4(1.0, 0.0, 0.0, 1.0);
+fragment
+half4 fragment_main(VertexOut vertexIn [[stage_in]]) {
+    return half4(vertexIn.color);
 }
 
+fragment
+half4 texture_main
+(
+ VertexOut vertexIn [[stage_in]],
+ sampler sampler [[sampler(0)]],
+ texture2d<float> texture [[texture(0)]]
+ ) {
+    float4 color = texture.sample(sampler, vertexIn.texture);
+    return half4(color.r, color.g, color.b, 1);
+}
