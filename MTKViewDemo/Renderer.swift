@@ -33,22 +33,42 @@ class Renderer: NSObject, MTKViewDelegate {
     var time: Float = 0
     
     let positions: [Vertex] = [
-        Vertex(position: SIMD3<Float>(-1,  1, 0), color: SIMD4<Float>(1,0,0,1),
-               texture: SIMD2<Float>(0, 1)), // top-left
-
-        Vertex(position: SIMD3<Float>( -1, -1, 0), color: SIMD4<Float>(0,1,0,1),
-               texture: SIMD2<Float>(0, 0)), // bottom-left
-
-        Vertex(position: SIMD3<Float>( 1, -1, 0), color: SIMD4<Float>(0,0,1,1),
-               texture: SIMD2<Float>(1, 0)), // bottom-right ✅ fixed
-
-        Vertex(position: SIMD3<Float>(1,  1, 0),
-               color: SIMD4<Float>(1,0,1,1),
-               texture: SIMD2<Float>(1, 1))  // top-right ✅ fixed
+        // 8 cube corners
+        Vertex(position: SIMD3<Float>(-1,  1,  1), color: SIMD4<Float>(1, 0, 0, 1), texture: SIMD2<Float>(0, 1)), // 0 top-left front
+        Vertex(position: SIMD3<Float>(-1, -1,  1), color: SIMD4<Float>(1, 1, 0, 1), texture: SIMD2<Float>(0, 0)), // 1 bottom-left front
+        Vertex(position: SIMD3<Float>( 1, -1,  1), color: SIMD4<Float>(0, 1, 0, 1), texture: SIMD2<Float>(1, 0)), // 2 bottom-right front
+        Vertex(position: SIMD3<Float>( 1,  1,  1), color: SIMD4<Float>(0, 0, 1, 1), texture: SIMD2<Float>(1, 1)), // 3 top-right front
+        
+        Vertex(position: SIMD3<Float>(-1,  1, -1), color: SIMD4<Float>(1, 1, 1, 1), texture: SIMD2<Float>(0, 1)), // 4 top-left back
+        Vertex(position: SIMD3<Float>(-1, -1, -1), color: SIMD4<Float>(1, 0.5, 0, 1), texture: SIMD2<Float>(0, 0)), // 5 bottom-left back
+        Vertex(position: SIMD3<Float>( 1, -1, -1), color: SIMD4<Float>(0, 1, 1, 1), texture: SIMD2<Float>(1, 0)), // 6 bottom-right back
+        Vertex(position: SIMD3<Float>( 1,  1, -1), color: SIMD4<Float>(1, 0, 1, 1), texture: SIMD2<Float>(1, 1))  // 7 top-right back
     ]
+
     let indices: [UInt16] = [
+        // Front face
         0, 1, 2,
-        2, 3, 0
+        2, 3, 0,
+        
+        // Back face
+        4, 7, 6,
+        6, 5, 4,
+        
+        // Left face
+        4, 5, 1,
+        1, 0, 4,
+        
+        // Right face
+        3, 2, 6,
+        6, 7, 3,
+        
+        // Top face
+        4, 0, 3,
+        3, 7, 4,
+        
+        // Bottom face
+        1, 5, 6,
+        6, 2, 1
     ]
     
     var modelConstants = ModelConstants()
@@ -62,13 +82,13 @@ class Renderer: NSObject, MTKViewDelegate {
         view.device = device
         view.delegate = self
         view.clearColor = MTLClearColor(
-            red: 0.9,
-            green: 0.9,
-            blue: 0.9,
+            red: 0.5,
+            green: 0.5,
+            blue: 0.5,
             alpha: 1.0
         )
         
-        self.texture = setTextures(imageName: "mrbean.webp")
+        //self.texture = setTextures(imageName: "mrbean.webp")
         
         print("Got \(texture)")
         makePipeline()
@@ -113,7 +133,7 @@ class Renderer: NSObject, MTKViewDelegate {
         
         let renderPipelineDescriptor = MTLRenderPipelineDescriptor()
         renderPipelineDescriptor.vertexFunction = library.makeFunction(name: "vertex_main")!
-        renderPipelineDescriptor.fragmentFunction = library.makeFunction(name: "texture_main")!
+        renderPipelineDescriptor.fragmentFunction = library.makeFunction(name: "fragment_main")!
        
         renderPipelineDescriptor.colorAttachments[0].pixelFormat = view.colorPixelFormat
         renderPipelineDescriptor.vertexDescriptor = vertexDescriptor
@@ -158,12 +178,12 @@ class Renderer: NSObject, MTKViewDelegate {
         let renderCommandEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: renderPassDescriptor)!
         
         time += 1/Float(view.preferredFramesPerSecond)
-        let animateBy = abs(sin(time)/2 + 0.5)
+        let animateBy = time
         
         //var modelViewMatrix = matrix_float4x4(scaleX: 0.5, y: 0.5, z: 0.5)
-        let rotationMatrix = matrix_float4x4(rotationAngle: animateBy, x: 0, y: 0, z: 1)
+        let rotationMatrix = matrix_float4x4(rotationAngle: animateBy, x: 0, y: 1, z: 0.3)
         let viewMatrix = matrix_float4x4(translationX: 0, y: 0, z: -4)
-        var modelViewMatrix = rotationMatrix * viewMatrix
+        var modelViewMatrix =  viewMatrix * rotationMatrix
         
         
         let aspect: Float = Float(view.drawableSize.width / view.drawableSize.height)
@@ -176,8 +196,7 @@ class Renderer: NSObject, MTKViewDelegate {
         
         modelConstants.modelViewMatrix = projectionMatrix * modelViewMatrix
         
-        
-        
+    
         
         renderCommandEncoder.setRenderPipelineState(renderPipelineState)
         
@@ -193,10 +212,13 @@ class Renderer: NSObject, MTKViewDelegate {
             index: 1
         )
         
-        renderCommandEncoder.setFragmentSamplerState(sampleState, index: 0)
+        //renderCommandEncoder.setFragmentSamplerState(sampleState, index: 0)
         
         
-        renderCommandEncoder.setFragmentTexture(texture, index: 0)
+       // renderCommandEncoder.setFragmentTexture(texture, index: 0)
+        
+        renderCommandEncoder.setFrontFacing(.counterClockwise)
+        renderCommandEncoder.setCullMode(.back)
         
         renderCommandEncoder.drawIndexedPrimitives(
             type: .triangle,
@@ -206,6 +228,8 @@ class Renderer: NSObject, MTKViewDelegate {
             indexBufferOffset: 0,
             
         )
+        
+       
         
         renderCommandEncoder.endEncoding()
         
