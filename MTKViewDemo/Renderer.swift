@@ -7,11 +7,16 @@
 
 import Foundation
 import MetalKit
+import simd
 
 struct Vertex {
     var position: SIMD3<Float>
     var color: SIMD4<Float>
     var texture: SIMD2<Float>
+}
+
+struct ModelConstants {
+    var modelViewMatrix: float4x4 = matrix_identity_float4x4
 }
 
 class Renderer: NSObject, MTKViewDelegate {
@@ -24,6 +29,8 @@ class Renderer: NSObject, MTKViewDelegate {
     private var indexBuffer: MTLBuffer!
     private var texture: MTLTexture!
     private var sampleState: MTLSamplerState!
+    
+    var time: Float = 0
     
     let positions: [Vertex] = [
         Vertex(position: SIMD3<Float>(-1,  1, 0), color: SIMD4<Float>(1,0,0,1),
@@ -43,6 +50,8 @@ class Renderer: NSObject, MTKViewDelegate {
         0, 1, 2,
         2, 3, 0
     ]
+    
+    var modelConstants = ModelConstants()
     
     
     init(device: MTLDevice, view: MTKView) {
@@ -67,14 +76,14 @@ class Renderer: NSObject, MTKViewDelegate {
         buildSampleState()
     }
     
-    func buildSampleState() -> MTLSamplerState {
-        let descriptor = MTLSamplerDescriptor()
-        descriptor.minFilter = .linear
-        descriptor.magFilter = .linear
-        descriptor.mipFilter = .linear
-        descriptor.sAddressMode = .repeat
-        descriptor.tAddressMode = .repeat
-        return device.makeSamplerState(descriptor: descriptor)!
+    func buildSampleState(){
+        let samplerDescriptor = MTLSamplerDescriptor()
+        samplerDescriptor.minFilter = .linear
+        samplerDescriptor.magFilter = .linear
+        samplerDescriptor.sAddressMode = .clampToEdge
+        samplerDescriptor.tAddressMode = .clampToEdge
+
+        sampleState = device.makeSamplerState(descriptor: samplerDescriptor)!
     }
     
     func makePipeline() {
@@ -143,10 +152,20 @@ class Renderer: NSObject, MTKViewDelegate {
         guard let renderPassDescriptor = view.currentRenderPassDescriptor else { return }
         
         
-        
         guard let commandBuffer = commandQueue.makeCommandBuffer() else { return }
         
         let renderCommandEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: renderPassDescriptor)!
+        
+        time += 1/Float(view.preferredFramesPerSecond)
+        let animateBy = abs(sin(time)/2 + 0.5)
+        
+        var modelViewMatrix = matrix_float4x4(scaleX: 0.5, y: 0.5, z: 0.5)
+        let rotationMatrix = matrix_float4x4(rotationAngle: animateBy, x: 0, y: 0, z: 1)
+        modelViewMatrix = rotationMatrix * modelViewMatrix
+        modelConstants.modelViewMatrix = modelViewMatrix
+        
+        
+        
         
         renderCommandEncoder.setRenderPipelineState(renderPipelineState)
         
@@ -155,6 +174,13 @@ class Renderer: NSObject, MTKViewDelegate {
             offset: 0,
             index: 0
         )
+        
+        renderCommandEncoder.setVertexBytes(
+            &modelConstants,
+            length: MemoryLayout<ModelConstants>.stride,
+            index: 1
+        )
+        
         renderCommandEncoder.setFragmentSamplerState(sampleState, index: 0)
         
         
