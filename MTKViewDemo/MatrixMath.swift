@@ -65,4 +65,23 @@ extension matrix_float4x4 {
         return self * rotationMatrix
     }
     
+    init(perspectiveFovDegrees fovDegrees: Float, aspect: Float, nearZ: Float, farZ: Float) {
+        self.init()
+        
+        let fovRadians = fovDegrees * (.pi / 180)
+        let yScale = 1 / tan(fovRadians * 0.5)
+        let xScale = yScale / aspect
+        let zRange = farZ - nearZ
+        
+        let zScale = -(farZ + nearZ) / zRange
+        let wzScale = -2 * farZ * nearZ / zRange
+        
+        columns = (
+            SIMD4<Float>(xScale, 0, 0, 0),
+            SIMD4<Float>(0, yScale, 0, 0),
+            SIMD4<Float>(0, 0, zScale, -1),
+            SIMD4<Float>(0, 0, wzScale, 0)
+        )
+    }
+    
 }

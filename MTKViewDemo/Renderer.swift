@@ -147,6 +147,7 @@ class Renderer: NSObject, MTKViewDelegate {
        
     }
     
+    
     func draw(in view: MTKView) {
         
         guard let renderPassDescriptor = view.currentRenderPassDescriptor else { return }
@@ -159,10 +160,21 @@ class Renderer: NSObject, MTKViewDelegate {
         time += 1/Float(view.preferredFramesPerSecond)
         let animateBy = abs(sin(time)/2 + 0.5)
         
-        var modelViewMatrix = matrix_float4x4(scaleX: 0.5, y: 0.5, z: 0.5)
+        //var modelViewMatrix = matrix_float4x4(scaleX: 0.5, y: 0.5, z: 0.5)
         let rotationMatrix = matrix_float4x4(rotationAngle: animateBy, x: 0, y: 0, z: 1)
-        modelViewMatrix = rotationMatrix * modelViewMatrix
-        modelConstants.modelViewMatrix = modelViewMatrix
+        let viewMatrix = matrix_float4x4(translationX: 0, y: 0, z: -4)
+        var modelViewMatrix = rotationMatrix * viewMatrix
+        
+        
+        let aspect: Float = Float(view.drawableSize.width / view.drawableSize.height)
+        let projectionMatrix = matrix_float4x4(
+            perspectiveFovDegrees : 65,
+            aspect: aspect,
+            nearZ: 0.1,
+            farZ: 100
+        )
+        
+        modelConstants.modelViewMatrix = projectionMatrix * modelViewMatrix
         
         
         
